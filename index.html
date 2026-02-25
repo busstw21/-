@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSIT Stock Online</title>
+    <style>
+        :root { --primary: #3498db; --header-main: #34495e; --header-stock: #27ae60; --header-price: #e67e22; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; padding: 20px; background-color: #f4f7f6; }
+        .header-section { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; position: sticky; top: 0; z-index: 100; }
+        .controls { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
+        .btn-upload { border: 2px solid var(--primary); color: var(--primary); background: white; padding: 8px 18px; border-radius: 25px; font-weight: bold; cursor: pointer; }
+        .search-bar { flex: 1; min-width: 250px; padding: 12px 20px; border: 2px solid #ddd; border-radius: 25px; outline: none; }
+        .table-container { background: white; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); overflow: auto; max-height: 75vh; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+        thead th { position: sticky; top: 0; color: white; padding: 12px 15px; z-index: 10; }
+        .bg-main { background-color: var(--header-main); }
+        .bg-stock { background-color: var(--header-stock); }
+        .bg-price { background-color: var(--header-price); }
+        tbody td { padding: 10px 15px; border: 1px solid #eee; text-align: center; }
+        tbody tr:nth-child(even) { background-color: #f9f9f9; }
+        .item-code { font-weight: bold; color: #2980b9; text-align: left; }
+        .stock-num { font-weight: bold; color: #27ae60; }
+    </style>
+</head>
+<body>
+
+<div class="header-section">
+    <h2 style="margin:0 0 15px 0;">📦 ระบบสต็อกสินค้า TSIT (แชร์ให้เพื่อนดูได้)</h2>
+    <div class="controls">
+        <label class="btn-upload">
+            🔄 อัปเดตข้อมูลใหม่ <input type="file" id="csvFileInput" accept=".csv" style="display:none">
+        </label>
+        <input type="text" id="searchInput" class="search-bar" onkeyup="searchTable()" placeholder="ค้นหา ITEM หรือ DESCRIPTION...">
+    </div>
+</div>
+
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th class="bg-main">ITEM</th>
+                <th class="bg-main" style="text-align:left">DESCRIPTION</th>
+                <th class="bg-main">NEW PART</th>
+                <th class="bg-stock">ยอดนำเข้า</th>
+                <th class="bg-stock">ยอดค้างรับ</th>
+                <th class="bg-stock">เหลือในคลัง</th>
+                <th class="bg-price">เอเย่น</th>
+                <th class="bg-price">ดีลเลอร์</th>
+                <th class="bg-price">ยูสเซอร์</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+</div>
+
+<script>
+    // 🚩 ส่วนข้อมูลหลัก: ถ้าอยากเปลี่ยนข้อมูลให้เพื่อนเห็น ให้มาแก้ที่ตรงนี้ครับ
+    // วิธีเอาข้อมูลมาใส่: เปิดไฟล์ CSV ใน Notepad แล้วก๊อปข้อมูลมาวางทับด้านล่างนี้ (ไม่ต้องเอาหัวตาราง)
+    const initialData = `2704,TABLE SAW 260MM,,12,0,4,32630,35470,47290
+3709,TRIMMER,,720,768,156,1850,2010,2680
+3711,TRIMMER,,0,0,16,2100,2280,3040
+4131,MAKITA 4131 METAL CUTTER,,24,0,24,,,
+4329,JIG SAW,,810,495,639,2040,2220,2960
+6305,DRILL 13MM,,144,144,4,5150,5600,7460
+6412,DRILL,,240,900,9,1560,1700,2260
+6413,DRILL 10MM,,420,300,263,1600,1740,2320
+ZM00000262,HEX. SOCKET SET BOLT M5X8,,4,0,4,92,115,230
+ZM00000263,OIL UNIT ASSY,,13,0,3,27824,34780,43480`;
+
+    const tableBody = document.getElementById('tableBody');
+
+    window.onload = function() {
+        // เช็คก่อนว่าเราเคย "อัปเดตไฟล์เอง" ในเครื่องนี้ไหม ถ้าเคยให้ใช้ไฟล์ใหม่ ถ้าไม่เคยให้ใช้ข้อมูลตั้งต้น
+        const localData = localStorage.getItem('tsit_shared_data');
+        renderTable(localData ? localData : initialData);
+    };
+
+    document.getElementById('csvFileInput').addEventListener('change', function(e) {
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            const text = event.target.result;
+            // เมื่ออัปเดตไฟล์ จะเก็บไว้ดูคนเดียวในเครื่องนี้ก่อน
+            localStorage.setItem('tsit_shared_data', text);
+            renderTable(text);
+            alert('อัปเดตสำเร็จ (ข้อมูลใหม่จะเห็นเฉพาะในเครื่องนี้ หากต้องการให้เพื่อนเห็นทุกคน ต้องนำไปวางในโค้ด GitHub)');
+        };
+        reader.readAsText(e.target.files[0], 'UTF-8');
+    });
+
+    function renderTable(csvText) {
+        const lines = csvText.split('\n');
+        let html = '';
+        for (let i = (csvText === initialData ? 0 : 1); i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+            const col = line.split(',');
+            html += `<tr>
+                <td class="item-code">${col[0]||''}</td>
+                <td style="text-align:left">${col[1]||''}</td>
+                <td>${col[2]||''}</td>
+                <td>${col[3]||''}</td>
+                <td>${col[4]||''}</td>
+                <td class="stock-num">${col[5]||'0'}</td>
+                <td>${col[6]||''}</td>
+                <td>${col[7]||''}</td>
+                <td>${col[8]||''}</td>
+            </tr>`;
+        }
+        tableBody.innerHTML = html;
+    }
+
+    function searchTable() {
+        let input = document.getElementById("searchInput").value.toUpperCase();
+        let rows = tableBody.getElementsByTagName("tr");
+        for (let row of rows) {
+            row.style.display = row.innerText.toUpperCase().includes(input) ? "" : "none";
+        }
+    }
+</script>
+</body>
+</html>
